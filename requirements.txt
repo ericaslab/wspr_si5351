@@ -1,0 +1,12 @@
+# Python WSPR Transmitter with SI5351
+# Requirements for Raspberry Pi 5
+
+# Adafruit SI5351 library for frequency generation
+adafruit-circuitpython-si5351
+
+# Additional dependencies
+adafruit-blinka
+numpy
+
+# Note: For Raspberry Pi 5, install python3-lgpio as a system package:
+# sudo apt-get install python3-lgpio

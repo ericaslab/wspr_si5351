@@ -1,0 +1,175 @@
+WSPR Python Transmitter - Quick Reference
+==========================================
+
+HARDWARE SETUP
+--------------
+Connect SI5351 to Raspberry Pi I2C:
+  SI5351 VIN  -> RPi 3.3V (Pin 1)
+  SI5351 GND  -> RPi GND  (Pin 6)
+  SI5351 SCL  -> RPi SCL  (GPIO 3 / Pin 5)
+  SI5351 SDA  -> RPi SDA  (GPIO 2 / Pin 3)
+
+⚠️ IMPORTANT: Add a low-pass filter between SI5351 CLK0 and antenna!
+
+
+INSTALLATION
+------------
+1. Enable I2C:
+   sudo raspi-config
+   -> Interface Options -> I2C -> Enable
+
+2. Run installation script:
+   cd /home/erica/repos/wsprpy
+   ./install.sh
+
+3. Or install manually:
+   sudo apt-get install python3-venv i2c-tools
+   python3 -m venv env
+   source env/bin/activate
+   pip install -r requirements.txt
+
+
+TESTING
+-------
+1. Check I2C connection:
+   sudo i2cdetect -y 1
+   (Should show device at 0x60)
+
+2. Test SI5351:
+   source env/bin/activate
+   python si5351_controller.py
+
+3. Test WSPR encoder:
+   python wspr_encoder.py
+
+
+BASIC USAGE
+-----------
+# Activate environment (do this first, every time)
+source env/bin/activate
+
+# Transmit on 20m band
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m
+
+# Transmit once and exit
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --once
+
+# Transmit with PPM correction
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --ppm 10.5
+
+# Transmit 3 times
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m -n 3
+
+# TEST TONE - 30 second carrier
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone --tone-duration 30
+
+# TEST TONE - Offset +1 kHz (easy to identify on receiver)
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone --tone-offset 1000
+
+# TEST TONE - Continuous (Ctrl+C to stop)
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone
+
+
+COMMON BANDS
+------------
+-b 160m    1.838100 MHz
+-b 80m     3.570100 MHz
+-b 40m     7.040100 MHz
+-b 30m    10.140200 MHz
+-b 20m    14.097100 MHz  ← Most popular
+-b 17m    18.106100 MHz
+-b 15m    21.096100 MHz
+-b 12m    24.926100 MHz
+-b 10m    28.126100 MHz
+
+
+POWER LEVELS
+------------
+-p 10     10 mW    (0.01 W)
+-p 13     20 mW    (0.02 W)
+-p 17     50 mW    (0.05 W)
+-p 20    100 mW    (0.1 W)   ← Common for QRP
+-p 23    200 mW    (0.2 W)
+-p 27    500 mW    (0.5 W)
+-p 30   1000 mW    (1.0 W)
+
+
+CHECKING YOUR REPORTS
+---------------------
+WSPRnet:        http://wsprnet.org/olddb
+PSK Reporter:   https://pskreporter.info/pskmap.html
+
+Search for your callsign to see who received you!
+
+
+TROUBLESHOOTING
+---------------
+Problem: "Failed to initialize SI5351"
+  -> Check I2C wiring
+  -> Run: sudo i2cdetect -y 1
+  -> Try: sudo python wspr_transmitter.py ...
+
+Problem: "No module named 'adafruit_si5351'"
+  -> Activate environment: source env/bin/activate
+  -> Reinstall: pip install -r requirements.txt
+
+Problem: Symbols running late
+  -> Close other programs
+  -> Run: sudo nice -n -10 python wspr_transmitter.py ...
+
+Problem: Frequency off
+  -> Use --ppm correction
+  -> Measure actual frequency and calculate PPM error
+
+
+LEGAL REQUIREMENTS
+------------------
+⚠️  YOU MUST BE A LICENSED AMATEUR RADIO OPERATOR TO TRANSMIT!
+⚠️  Use proper filtering and stay within your license privileges!
+
+
+PROJECT FILES
+-------------
+wspr_transmitter.py      Main transmitter program
+wspr_encoder.py          WSPR message encoder
+si5351_controller.py     SI5351 hardware controller
+requirements.txt         Python dependencies
+install.sh               Installation script
+README.md                Full documentation
+
+
+EXAMPLES
+--------
+# 20m WSPR with 100mW
+python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m
+
+# 40m WSPR with 200mW, transmit 5 times
+python wspr_transmitter.py -c W7WXR -g EN16 -p 23 -b 40m -n 5
+
+# Custom frequency with PPM correction
+python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -f 14097100 --ppm 15.3
+
+# Test tone for 60 seconds on 20m
+python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --tone --tone-duration 60
+
+# Test tone +1 kHz offset (easy to identify)
+python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --tone --tone-offset 1000
+
+# Test tone -500 Hz offset
+python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --tone --tone-offset -500
+
+# Continuous test tone (press Ctrl+C to stop)
+python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --tone
+
+
+REMEMBER
+--------
+- Always activate environment first: source env/bin/activate
+- Replace W7WXR with YOUR callsign
+- Replace EN16 with YOUR grid square
+- Use a low-pass filter on the output
+- Monitor WSPRnet to see your reports
+- Start with --once to test before continuous transmission
+
+
+73 and good DX!
