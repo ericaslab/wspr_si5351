@@ -82,21 +82,26 @@ class WSPRTransmitter:
         while True:
             now = datetime.now(timezone.utc)
             minute = now.minute
+            second = now.second
             
             if minute % 2 == 0:
                 # We're in an even minute
-                if now.second >= 1:
-                    # We're past the 1-second mark, wait for next even minute
-                    seconds_until_next = 120 - now.second + 1
+                if second == 1 and now.microsecond < 500000:
+                    # We're at second 1, ready to transmit!
+                    return now
+                elif second > 1 or (second == 1 and now.microsecond >= 500000):
+                    # We're past the transmission window, wait for next even minute
+                    seconds_until_next = 120 - second + 1
                 else:
-                    # Wait until 1 second into this minute
-                    seconds_until_next = 1 - now.second
-                    if seconds_until_next <= 0:
-                        # We're ready to transmit
-                        return now
+                    # Wait until 1 second into this minute (second is 0)
+                    seconds_until_next = 1 - second - (now.microsecond / 1000000.0)
+                    if seconds_until_next <= 0.05:
+                        # Very close, wait a tiny bit more and check again
+                        time.sleep(0.01)
+                        continue
             else:
                 # We're in an odd minute, wait for the next even minute
-                seconds_until_next = 60 - now.second + 1
+                seconds_until_next = 60 - second + 1
             
             # Account for microseconds
             sleep_time = seconds_until_next - (now.microsecond / 1000000.0)
@@ -139,45 +144,47 @@ class WSPRTransmitter:
         # Small delay to ensure we start at the right moment
         time.sleep(0.05)
         
-        # Transmit each symbol
-        start_timestamp = time.monotonic()
-        
-        for i, symbol in enumerate(self.symbols):
-            if not self.running:
-                break
+        try:
+            # Transmit each symbol
+            start_timestamp = time.monotonic()
             
-            # Calculate when this symbol should be transmitted
-            target_time = start_timestamp + (i * symbol_time)
+            for i, symbol in enumerate(self.symbols):
+                if not self.running:
+                    break
+                
+                # Calculate when this symbol should be transmitted
+                target_time = start_timestamp + (i * symbol_time)
+                
+                # Set frequency for this symbol
+                self.controller.transmit_symbol(symbol)
+                
+                # Progress indicator
+                if (i + 1) % 27 == 0 or i == 0:
+                    elapsed = time.monotonic() - start_timestamp
+                    progress = ((i + 1) / len(self.symbols)) * 100
+                    freq_offset = symbol * self.controller.get_tone_spacing()
+                    print(f"Symbol {i+1:3d}/{len(self.symbols)} [{progress:5.1f}%] "
+                          f"| Value: {symbol} | Offset: {freq_offset:+6.3f} Hz | "
+                          f"Elapsed: {elapsed:6.1f}s")
+                
+                # Sleep until it's time for the next symbol
+                sleep_time = target_time - time.monotonic()
+                if sleep_time > 0:
+                    time.sleep(sleep_time)
+                elif sleep_time < -0.1:
+                    # We're running late
+                    print(f"  WARNING: Running {-sleep_time:.3f}s late at symbol {i+1}")
             
-            # Set frequency for this symbol
-            self.controller.transmit_symbol(symbol)
+            actual_duration = time.monotonic() - start_timestamp
+            print("-" * 70)
+            print(f"Transmission complete!")
+            print(f"Expected duration: {total_time:.2f}s")
+            print(f"Actual duration:   {actual_duration:.2f}s")
+            print(f"Timing error:      {actual_duration - total_time:+.3f}s")
             
-            # Progress indicator
-            if (i + 1) % 27 == 0 or i == 0:
-                elapsed = time.monotonic() - start_timestamp
-                progress = ((i + 1) / len(self.symbols)) * 100
-                freq_offset = symbol * self.controller.get_tone_spacing()
-                print(f"Symbol {i+1:3d}/{len(self.symbols)} [{progress:5.1f}%] "
-                      f"| Value: {symbol} | Offset: {freq_offset:+6.3f} Hz | "
-                      f"Elapsed: {elapsed:6.1f}s")
-            
-            # Sleep until it's time for the next symbol
-            sleep_time = target_time - time.monotonic()
-            if sleep_time > 0:
-                time.sleep(sleep_time)
-            elif sleep_time < -0.1:
-                # We're running late
-                print(f"  WARNING: Running {-sleep_time:.3f}s late at symbol {i+1}")
-        
-        # Disable output
-        self.controller.disable_output()
-        
-        actual_duration = time.monotonic() - start_timestamp
-        print("-" * 70)
-        print(f"Transmission complete!")
-        print(f"Expected duration: {total_time:.2f}s")
-        print(f"Actual duration:   {actual_duration:.2f}s")
-        print(f"Timing error:      {actual_duration - total_time:+.3f}s")
+        finally:
+            # Always disable output, even if an error occurred
+            self.controller.disable_output()
     
     def transmit_continuous(self, max_transmissions: int = None):
         """

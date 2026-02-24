@@ -113,22 +113,6 @@ class WsprEncoder:
             byte >>= 1
         return result
     
-    def _reverse_address(self, index: int) -> int:
-        """
-        Calculate reversed bit address for symbol interleaving.
-        
-        Args:
-            index: Current address index
-        
-        Returns:
-            Reversed bit address within valid range
-        """
-        while True:
-            reversed_val = self._reverse_bits(index) >> 1
-            if reversed_val < self.MSG_SIZE:
-                return reversed_val
-            index += 1
-    
     def _generate_symbols(self) -> np.ndarray:
         """
         Generate 162 WSPR symbols from callsign, grid locator, and power.
@@ -166,49 +150,54 @@ class WsprEncoder:
         # Initialize symbols with sync vector
         symbols = self.SYNC_VECTOR.copy()
         
-        # Convolutional encoding
+        # Convolutional encoding with bit-reversed interleaving
+        # We maintain a running index and find the next valid reversed address each time
         reg = 0
-        reverse_index = 0
+        bit_index = 0  # Tracks where we are in the 256-value bit-reversed sequence
         
-        # Encode N (callsign)
+        def get_next_address():
+            """Find the next index whose bit-reversal is < 162"""
+            nonlocal bit_index
+            while True:
+                reversed_val = self._reverse_bits(bit_index)
+                bit_index += 1
+                if reversed_val < self.MSG_SIZE:
+                    return reversed_val
+        
+        # Encode N (callsign) - 28 bits
         for i in range(27, -1, -1):
             reg = (reg << 1) & 0xFFFFFFFF
             if N & (1 << i):
                 reg |= 1
             
-            addr = self._reverse_address(reverse_index)
+            # Two symbols per bit
+            addr = get_next_address()
             symbols[addr] += 2 * self._calculate_parity(reg & 0xF2D05351)
-            reverse_index += 1
             
-            addr = self._reverse_address(reverse_index)
+            addr = get_next_address()
             symbols[addr] += 2 * self._calculate_parity(reg & 0xE4613C47)
-            reverse_index += 1
         
-        # Encode M (grid + power)
+        # Encode M (grid + power) - 22 bits
         for i in range(21, -1, -1):
             reg = (reg << 1) & 0xFFFFFFFF
             if M & (1 << i):
                 reg |= 1
             
-            addr = self._reverse_address(reverse_index)
+            addr = get_next_address()
             symbols[addr] += 2 * self._calculate_parity(reg & 0xF2D05351)
-            reverse_index += 1
             
-            addr = self._reverse_address(reverse_index)
+            addr = get_next_address()
             symbols[addr] += 2 * self._calculate_parity(reg & 0xE4613C47)
-            reverse_index += 1
         
-        # Final encoding (31 iterations)
+        # Final encoding - 31 zero bits flush through shift register
         for i in range(30, -1, -1):
             reg = (reg << 1) & 0xFFFFFFFF
             
-            addr = self._reverse_address(reverse_index)
+            addr = get_next_address()
             symbols[addr] += 2 * self._calculate_parity(reg & 0xF2D05351)
-            reverse_index += 1
             
-            addr = self._reverse_address(reverse_index)
+            addr = get_next_address()
             symbols[addr] += 2 * self._calculate_parity(reg & 0xE4613C47)
-            reverse_index += 1
         
         return symbols
     

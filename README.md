@@ -38,7 +38,15 @@ SCL        ----------->  SCL  (GPIO 3 / Pin 5)
 SDA        ----------->  SDA  (GPIO 2 / Pin 3)
 ```
 
-**⚠️ IMPORTANT:** Connect a proper low-pass filter between SI5351 CLK0 output and your antenna. The SI5351 produces square waves that contain harmonics. A low-pass filter is essential to ensure clean emissions and FCC compliance.
+**⚠️ CRITICAL - LOW-PASS FILTER REQUIRED:** 
+
+The SI5351 outputs a **SQUARE WAVE**, not a sine wave. This contains strong odd harmonics (3rd, 5th, 7th, etc.) and creates spurious emissions. **Without a proper low-pass filter:**
+- WSJT-X and other decoders **will NOT decode your signal**
+- You'll see multiple lines on the waterfall instead of clean tones
+- Your transmission violates FCC regulations (harmonics)
+- You're creating interference
+
+**You MUST install a low-pass filter** between SI5351 CLK0 and your antenna/dummy load. For 20m (14 MHz), use a filter with ~20-25 MHz cutoff and at least -40 dB attenuation at 42 MHz.
 
 ## 📦 Installation
 
@@ -137,16 +145,17 @@ python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m
 python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -f 14097100
 
 # Transmit once and exit
-python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --once
+# Transmit once with your calibrated PPM correction
+python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --once --ppm -24.4
 
-# Transmit 5 times with PPM correction
-python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m -n 5 --ppm 10.5
+# Transmit 5 times with PPM correction (use your calibrated value)
+python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m -n 5 --ppm -24.4
 
 # Test tone for 30 seconds
 python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --tone --tone-duration 30
 
-# Test tone offset +1 kHz (easier to find on receiver)
-python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --tone --tone-offset 1000
+# Test tone offset +1 kHz (easier to find on receiver, useful for calibration)
+python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --tone --tone-offset 1000 --tone-duration 30
 
 # Continuous test tone (Ctrl+C to stop)
 python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --tone
@@ -227,11 +236,13 @@ This will generate and display the 162 WSPR symbols for the test callsign/grid.
 python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone --tone-duration 30
 ```
 
-**Test tone with +1000 Hz offset (easier to identify on receiver):**
+**Test tone with +1000 Hz offset and PPM correction (easier to identify on receiver):**
 ```bash
-python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone --tone-offset 1000
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone --tone-offset 1000 --tone-duration 30 --ppm YOUR_PPM
 ```
 This transmits 1 kHz above the WSPR frequency, making it easy to distinguish from actual WSPR signals.
+
+**⚠️ CRITICAL:** Without a low-pass filter, you will see multiple spurious signals on your waterfall (harmonics of the square wave output). WSJT-X will NOT be able to decode these signals. A proper low-pass filter is **mandatory** for successful WSPR transmissions.
 
 **Continuous test tone (press Ctrl+C to stop):**
 ```bash
@@ -266,18 +277,47 @@ Your WSPR transmissions can be received and reported by stations around the worl
 
 ## ⚙️ Calibration (PPM Correction)
 
-The SI5351 uses a 25 MHz crystal oscillator, which may have a small frequency error. You can calibrate this:
+The SI5351 uses a 25 MHz crystal oscillator, which may have a small frequency error. **Calibration is highly recommended** for accurate WSPR transmissions.
 
-1. Transmit on a known frequency
-2. Use an SDR or frequency counter to measure the actual output
-3. Calculate PPM error:
+### Step-by-Step Calibration Process
+
+1. **Transmit a test tone with offset** (easier to identify):
+   ```bash
+   python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone --tone-offset 1000 --tone-duration 30
+   ```
+   This transmits at 14.098100 MHz (1 kHz above the 20m WSPR frequency).
+
+2. **Measure the actual frequency** using an SDR, frequency counter, or calibrated receiver.
+
+3. **Calculate the PPM correction**:
    ```
    PPM = (Measured Frequency - Expected Frequency) / Expected Frequency × 1,000,000
    ```
-4. Use the `--ppm` option to correct:
-   ```bash
-   python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m --ppm 10.5
+   
+   **Example:** If you measure 14.095800 MHz when expecting 14.098100 MHz:
    ```
+   PPM = (14.095800 - 14.098100) / 14.098100 × 1,000,000 = -163 ppm
+   ```
+
+4. **Test with the PPM correction**:
+   ```bash
+   python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone --tone-offset 1000 --tone-duration 30 --ppm -163
+   ```
+
+5. **Refine the calibration** by measuring again and adjusting:
+   - If still off, recalculate: `New_PPM = Old_PPM + Error_PPM`
+   - Repeat until frequency is within ±20 Hz
+
+6. **Use the calibrated PPM value** for all transmissions:
+   ```bash
+   python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --ppm -24.4
+   ```
+
+### Typical PPM Values
+
+- Most SI5351 crystals: -50 to +50 ppm
+- After calibration: Within ±2 ppm accuracy
+- Temperature affects PPM (recalibrate if environment changes significantly)
 
 ## 🛡️ Legal & Safety
 
@@ -336,6 +376,19 @@ In the United States, this requires an FCC amateur radio license. Other countrie
 - Ensure good thermal stability (keep SI5351 cool)
 - The SI5351 may need ~5 minutes warm-up time for best stability
 
+### WSJT-X Not Decoding / Multiple Lines on Waterfall
+
+**Symptoms:** You see multiple lines on the waterfall (spaced ~60 Hz apart or more), extending across a wide frequency range. WSJT-X shows no decodes.
+
+**Cause:** No low-pass filter installed. The SI5351 outputs a square wave with strong harmonics.
+
+**Solution:** 
+- Install a proper low-pass filter for your band between SI5351 CLK0 and antenna
+- For 20m: Use a filter with ~20-25 MHz cutoff, -40 dB attenuation at 42 MHz
+- Without filtering, WSPR decoding is impossible
+- Commercial options: Mini-Circuits BLP-21.4+, QRP Labs LPF kits
+- DIY: Search for "Chebyshev low-pass filter" designs for your band
+
 ## 📚 Project Structure
 
 ```
@@ -382,8 +435,13 @@ pip install -r requirements.txt
 # 3. Test the hardware
 python si5351_controller.py
 
-# 4. Start transmitting (replace with YOUR callsign and grid!)
-python wspr_transmitter.py -c W7WXR -g EN16 -p 20 -b 20m
+# 4. Calibrate the crystal (IMPORTANT for accurate frequency)
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone --tone-offset 1000 --tone-duration 30
+# Measure frequency on receiver, calculate PPM, then test with correction:
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone --tone-offset 1000 --tone-duration 30 --ppm YOUR_PPM
+
+# 5. Start transmitting (use your calibrated PPM value!)
+python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --ppm YOUR_PPM
 ```
 
 ---
