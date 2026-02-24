@@ -186,12 +186,23 @@ class SI5351Controller:
                   f"mult={pll_multiplier:.6f}, PLL={self.pll_frequency/1e6:.6f} MHz, "
                   f"div={divider}, output={actual_output/1e6:.6f} MHz")
         else:
-            # Small frequency change, just adjust divider (for WSPR tones)
-            divider = int(round(self.pll_frequency / frequency_hz))
-            divider = max(6, min(1800, divider))
+            # Small frequency change (WSPR tones ~1.5 Hz apart)
+            # Use fractional divider for precise control
+            divider_value = self.pll_frequency / frequency_hz
+            divider_int = int(divider_value)
+            divider_frac = divider_value - divider_int
+            divider_num = int(divider_frac * 1048575)
+            divider_denom = 1048575
             
-            self.si5351.clock_0.configure_integer(self.si5351.pll_a, divider)
-            self.clock_divider = divider
+            # Ensure divider is in valid range
+            if divider_int < 6:
+                divider_int = 6
+            elif divider_int > 1800:
+                divider_int = 1800
+            
+            self.si5351.clock_0.configure_fractional(self.si5351.pll_a, divider_int, 
+                                                     divider_num, divider_denom)
+            self.clock_divider = divider_int + (divider_num / divider_denom)
     
     def transmit_symbol(self, symbol: int):
         """
