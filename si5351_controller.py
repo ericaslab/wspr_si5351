@@ -180,11 +180,6 @@ class SI5351Controller:
             
             self.pll_frequency = actual_xtal * pll_multiplier
             self.clock_divider = divider
-            
-            actual_output = self.pll_frequency / divider
-            print(f"[DEBUG] Reconfigured: actual_xtal={actual_xtal/1e6:.6f} MHz, "
-                  f"mult={pll_multiplier:.6f}, PLL={self.pll_frequency/1e6:.6f} MHz, "
-                  f"div={divider}, output={actual_output/1e6:.6f} MHz")
         else:
             # Small frequency change (WSPR tones ~1.5 Hz apart)
             # Use fractional divider for precise control

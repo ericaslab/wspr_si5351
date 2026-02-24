@@ -38,15 +38,16 @@ SCL        ----------->  SCL  (GPIO 3 / Pin 5)
 SDA        ----------->  SDA  (GPIO 2 / Pin 3)
 ```
 
-**⚠️ CRITICAL - LOW-PASS FILTER REQUIRED:** 
+**⚠️ LOW-PASS FILTER REQUIRED FOR ON-AIR OPERATION:** 
 
-The SI5351 outputs a **SQUARE WAVE**, not a sine wave. This contains strong odd harmonics (3rd, 5th, 7th, etc.) and creates spurious emissions. **Without a proper low-pass filter:**
-- WSJT-X and other decoders **will NOT decode your signal**
-- You'll see multiple lines on the waterfall instead of clean tones
-- Your transmission violates FCC regulations (harmonics)
-- You're creating interference
+The SI5351 outputs a **SQUARE WAVE**, not a sine wave. This contains strong odd harmonics (3rd, 5th, 7th, etc.) and creates spurious emissions. **For on-air transmissions:**
+- A low-pass filter is **required** to comply with FCC regulations
+- Harmonics can cause interference to other services
+- Your transmission quality and decode success will be better with proper filtering
 
-**You MUST install a low-pass filter** between SI5351 CLK0 and your antenna/dummy load. For 20m (14 MHz), use a filter with ~20-25 MHz cutoff and at least -40 dB attenuation at 42 MHz.
+**For testing into a dummy load** near your receiver, the system can work without a filter, though you may see some spurious signals. However, **never transmit on-air without a proper low-pass filter.**
+
+For 20m (14 MHz), use a filter with ~20-25 MHz cutoff and at least -40 dB attenuation at 42 MHz.
 
 ## 📦 Installation
 
@@ -242,8 +243,6 @@ python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone --tone-
 ```
 This transmits 1 kHz above the WSPR frequency, making it easy to distinguish from actual WSPR signals.
 
-**⚠️ CRITICAL:** Without a low-pass filter, you will see multiple spurious signals on your waterfall (harmonics of the square wave output). WSJT-X will NOT be able to decode these signals. A proper low-pass filter is **mandatory** for successful WSPR transmissions.
-
 **Continuous test tone (press Ctrl+C to stop):**
 ```bash
 python wspr_transmitter.py -c YOUR_CALL -g YOUR_GRID -p 20 -b 20m --tone
@@ -378,16 +377,25 @@ In the United States, this requires an FCC amateur radio license. Other countrie
 
 ### WSJT-X Not Decoding / Multiple Lines on Waterfall
 
-**Symptoms:** You see multiple lines on the waterfall (spaced ~60 Hz apart or more), extending across a wide frequency range. WSJT-X shows no decodes.
+**Symptoms:** You see multiple lines on the waterfall (spaced ~60 Hz apart), or signal appears as constant tone without frequency shifts. WSJT-X shows no decodes.
 
-**Cause:** No low-pass filter installed. The SI5351 outputs a square wave with strong harmonics.
+**Possible Causes:**
 
-**Solution:** 
-- Install a proper low-pass filter for your band between SI5351 CLK0 and antenna
-- For 20m: Use a filter with ~20-25 MHz cutoff, -40 dB attenuation at 42 MHz
-- Without filtering, WSPR decoding is impossible
-- Commercial options: Mini-Circuits BLP-21.4+, QRP Labs LPF kits
-- DIY: Search for "Chebyshev low-pass filter" designs for your band
+1. **Constant tone (no frequency shifting)** - The SI5351 frequency updates were working correctly
+   - This issue has been fixed in the code (fractional dividers are now used for WSPR tones)
+   
+2. **Multiple lines spaced ~60 Hz apart:**
+   - 60 Hz ground loop or power supply ripple
+   - Add 100-470 µF capacitor across SI5351 VIN/GND
+   - Use separate power source or different outlet for Raspberry Pi
+   - Check for ground loops in audio connections
+
+3. **Low-pass filter (for on-air transmissions):**
+   - While local testing into a dummy load may work, proper on-air operation requires filtering
+   - Install a low-pass filter for your band between SI5351 CLK0 and antenna
+   - For 20m: Use a filter with ~20-25 MHz cutoff, -40 dB attenuation at 42 MHz
+   - Commercial options: Mini-Circuits BLP-21.4+, QRP Labs LPF kits
+   - DIY: Search for "Chebyshev low-pass filter" designs for your band
 
 ## 📚 Project Structure
 
