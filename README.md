@@ -2,7 +2,7 @@
 
 ## About
 
-Low-power WSPR beacon built around a Raspberry Pi and an Adafruit SI5351 clock generator breakout. I had a spare Pi 5 sitting around and wanted to put it to use as a WSPR transmitter. The obvious choice was [WsprryPi](https://github.com/JamesP6000/WsprryPi), but that project drives RF directly from the Broadcom GPIO clock peripheral, which doesn't work on the Pi 5's BCM2712. Since the Pi 5 was the only one I had on hand, I used WsprryPi's WSPR encoding as a reference and wrote this to target the SI5351 over I2C instead.
+Very Low-power WSPR beacon built around a Raspberry Pi and an Adafruit SI5351 clock generator breakout. I had a spare Pi 5 sitting around and wanted to put it to use as a WSPR transmitter. The obvious choice was [WsprryPi](https://github.com/JamesP6000/WsprryPi), but that project drives RF directly from the Broadcom GPIO clock peripheral, which doesn't work on the Pi 5's BCM2712. Since the Pi 5 was the only one I had on hand, I used WsprryPi's WSPR encoding as a reference and wrote this to target the SI5351 over I2C instead.
 
 You need a ham radio license to transmit. The SI5351 outputs a square wave, so a low-pass filter between CLK0 and your antenna is required for on-air use.
 
