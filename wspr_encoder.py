@@ -1,26 +1,20 @@
-"""
-WSPR Message Encoder
+"""WSPR message encoder - generates 162 4-FSK symbols from callsign, grid, and power.
+Copyright (C) 2026 Erica Zavaleta
 
-This module encodes callsign, grid locator, and power information into
-162 WSPR symbols for transmission.
+This program is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; version 2 of the License.
 
-Based on the WSPR protocol specification:
-- 162 symbols transmitted over ~110.6 seconds
-- 4-FSK modulation with 1.4648 Hz tone spacing
-- Symbol values: 0, 1, 2, or 3
-
-Copyright © 2026 Erica - WSPR Python Implementation
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 """
 
 import numpy as np
 
 
 class WsprEncoder:
-    """
-    WSPR message encoder that generates 162 symbols from callsign, 
-    grid locator, and power level.
-    """
-    
     # 162-bit synchronization vector
     SYNC_VECTOR = np.array([
         1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0,
@@ -37,17 +31,6 @@ class WsprEncoder:
     MSG_SIZE = 162
     
     def __init__(self, callsign: str, grid_locator: str, power_dbm: int):
-        """
-        Initialize WSPR encoder with transmission parameters.
-        
-        Args:
-            callsign: Amateur radio callsign (e.g., "W7WXR")
-            grid_locator: Maidenhead grid square, 4 characters (e.g., "EN16")
-            power_dbm: Transmission power in dBm (e.g., 20 for 100mW)
-        
-        Raises:
-            ValueError: If parameters are invalid
-        """
         if not callsign or len(callsign) > 6:
             raise ValueError("Callsign must be 1-6 characters")
         if len(grid_locator) != 4:
@@ -62,15 +45,7 @@ class WsprEncoder:
     
     @staticmethod
     def _get_character_value(ch: str) -> int:
-        """
-        Convert a character to its numeric value for WSPR encoding.
-        
-        Args:
-            ch: Single character (digit, letter, or space)
-        
-        Returns:
-            Numeric value: 0-9 for digits, 10-35 for letters, 36 for space
-        """
+        """Map character to WSPR numeric value: 0-9, A-Z→10-35, space→36."""
         if ch.isdigit():
             return ord(ch) - ord('0')
         elif ch.isalpha():
@@ -81,15 +56,7 @@ class WsprEncoder:
     
     @staticmethod
     def _calculate_parity(value: int) -> int:
-        """
-        Calculate parity bit for convolutional encoding.
-        
-        Args:
-            value: Integer value to calculate parity for
-        
-        Returns:
-            Parity bit (0 or 1)
-        """
+        """Return parity (0 or 1) of set bits in value."""
         parity = 0
         while value:
             parity ^= 1
@@ -98,15 +65,7 @@ class WsprEncoder:
     
     @staticmethod
     def _reverse_bits(byte: int) -> int:
-        """
-        Reverse the bits in a byte.
-        
-        Args:
-            byte: Input byte (0-255)
-        
-        Returns:
-            Byte with reversed bit order
-        """
+        """Reverse the bits in a byte."""
         result = 0
         for _ in range(8):
             result = (result << 1) | (byte & 1)
@@ -114,13 +73,8 @@ class WsprEncoder:
         return result
     
     def _generate_symbols(self) -> np.ndarray:
-        """
-        Generate 162 WSPR symbols from callsign, grid locator, and power.
-        
-        Returns:
-            NumPy array of 162 symbols (values 0-3)
-        """
-        # Prepare callsign (pad with spaces and align properly)
+        """Generate 162 WSPR symbols from callsign, grid, and power."""
+        # Pad callsign and align based on digit position
         call = [' '] * 6
         
         if len(self.callsign) >= 2 and self.callsign[1].isdigit():
@@ -202,12 +156,6 @@ class WsprEncoder:
         return symbols
     
     def get_symbols(self) -> np.ndarray:
-        """
-        Get the generated WSPR symbols.
-        
-        Returns:
-            NumPy array of 162 symbols (values 0-3)
-        """
         return self.symbols
 
 

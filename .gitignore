@@ -41,8 +41,8 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
-# Config files (user should create from .example)
-config.ini
+# lgpio runtime artifacts
+.lgd-nfy*
 
 # IDE
 .vscode/

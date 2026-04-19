@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""
-WSPR Transmitter with SI5351
+"""WSPR transmitter using SI5351 clock generator over I2C.
+Copyright (C) 2026 Erica Zavaleta
 
-This script transmits WSPR signals using an Adafruit SI5351 breakout board
-connected to a Raspberry Pi 5 via I2C.
+This program is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; version 2 of the License.
 
-WSPR (Weak Signal Propagation Reporter) is a digital mode for testing propagation
-paths using low-power transmissions.
-
-Usage:
-    python wspr_transmitter.py --callsign W7WXR --grid EN16 --power 20 --frequency 14097100
-
-Copyright © 2026 Erica - WSPR Python Implementation
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 """
 
 import argparse
@@ -24,36 +22,19 @@ from si5351_controller import SI5351Controller
 
 
 class WSPRTransmitter:
-    """
-    Main WSPR transmitter class that coordinates encoding and transmission.
-    """
-    
     def __init__(self, callsign: str, grid_locator: str, power_dbm: int,
                  frequency_hz: float, ppm_correction: float = 0.0, i2c_bus: int = 1):
-        """
-        Initialize WSPR transmitter.
-        
-        Args:
-            callsign: Amateur radio callsign
-            grid_locator: Maidenhead grid square (4 characters)
-            power_dbm: Transmission power in dBm
-            frequency_hz: Base WSPR frequency in Hz
-            ppm_correction: PPM correction for SI5351 crystal
-            i2c_bus: I2C bus number (default 1)
-        """
         self.callsign = callsign
         self.grid_locator = grid_locator
         self.power_dbm = power_dbm
         self.frequency_hz = frequency_hz
         self.ppm_correction = ppm_correction
         
-        # Encode WSPR message
         print("Encoding WSPR message...")
         self.encoder = WsprEncoder(callsign, grid_locator, power_dbm)
         self.symbols = self.encoder.get_symbols()
         print(f"  Generated {len(self.symbols)} symbols")
         
-        # Initialize SI5351 controller
         print("\nInitializing SI5351...")
         self.controller = SI5351Controller(i2c_bus=i2c_bus)
         self.controller.configure_for_wspr(frequency_hz, ppm_correction)
@@ -61,24 +42,17 @@ class WSPRTransmitter:
         self.running = False
         self.transmission_count = 0
         
-        # Set up signal handler for graceful shutdown
         signal.signal(signal.SIGINT, self._signal_handler)
         signal.signal(signal.SIGTERM, self._signal_handler)
     
     def _signal_handler(self, signum, frame):
-        """Handle interrupt signals for graceful shutdown."""
-        print("\n\nReceived shutdown signal. Stopping transmission...")
+        print("\n\nShutting down...")
         self.running = False
         self.controller.disable_output()
         sys.exit(0)
     
     def wait_for_even_minute(self):
-        """
-        Wait until the start of an even UTC minute.
-        
-        WSPR transmissions should start 1 second into an even UTC minute
-        (e.g., 00:01, 02:01, 04:01, etc.)
-        """
+        """Wait until 1 second into the next even UTC minute."""
         while True:
             now = datetime.now(timezone.utc)
             minute = now.minute
@@ -113,9 +87,7 @@ class WSPRTransmitter:
                 time.sleep(0.01)
     
     def transmit_once(self):
-        """
-        Transmit one complete WSPR message (162 symbols over ~110.6 seconds).
-        """
+        """Transmit one complete WSPR message (162 symbols, ~110.6 seconds)."""
         symbol_time = self.controller.get_symbol_time()
         total_time = symbol_time * len(self.symbols)
         
@@ -130,7 +102,6 @@ class WSPRTransmitter:
         print(f"Frequency:    {self.frequency_hz / 1e6:.6f} MHz")
         print(f"Duration:     {total_time:.1f} seconds ({len(self.symbols)} symbols)")
         
-        # Wait for transmission window
         start_time = self.wait_for_even_minute()
         
         print(f"\n\nStarting transmission at {start_time.strftime('%H:%M:%S')} UTC")
@@ -138,24 +109,17 @@ class WSPRTransmitter:
         print(f"Symbol time:  {symbol_time:.3f} seconds")
         print("-" * 70)
         
-        # Enable output
         self.controller.enable_output()
-        
-        # Small delay to ensure we start at the right moment
         time.sleep(0.05)
         
         try:
-            # Transmit each symbol
             start_timestamp = time.monotonic()
             
             for i, symbol in enumerate(self.symbols):
                 if not self.running:
                     break
                 
-                # Calculate when this symbol should be transmitted
                 target_time = start_timestamp + (i * symbol_time)
-                
-                # Set frequency for this symbol
                 self.controller.transmit_symbol(symbol)
                 
                 # Progress indicator
@@ -167,7 +131,6 @@ class WSPRTransmitter:
                           f"| Value: {symbol} | Offset: {freq_offset:+6.3f} Hz | "
                           f"Elapsed: {elapsed:6.1f}s")
                 
-                # Sleep until it's time for the next symbol
                 sleep_time = target_time - time.monotonic()
                 if sleep_time > 0:
                     time.sleep(sleep_time)
@@ -183,16 +146,9 @@ class WSPRTransmitter:
             print(f"Timing error:      {actual_duration - total_time:+.3f}s")
             
         finally:
-            # Always disable output, even if an error occurred
             self.controller.disable_output()
     
     def transmit_continuous(self, max_transmissions: int = None):
-        """
-        Transmit continuously, waiting for transmission windows.
-        
-        Args:
-            max_transmissions: Maximum number of transmissions (None for unlimited)
-        """
         self.running = True
         
         print("\n" + "=" * 70)
@@ -220,22 +176,8 @@ class WSPRTransmitter:
             print(f"\nTotal transmissions: {self.transmission_count}")
     
     def transmit_test_tone(self, duration: int = None, frequency_offset: float = 0.0):
-        """
-        Transmit a continuous carrier (test tone) at the base frequency.
-        
-        This is useful for:
-        - Testing your antenna and transmission setup
-        - Verifying frequency accuracy
-        - Measuring output with an SDR or frequency counter
-        - Checking for harmonics and spurious emissions
-        
-        Args:
-            duration: Duration in seconds (None = infinite, press Ctrl+C to stop)
-            frequency_offset: Frequency offset in Hz from base frequency (default: 0)
-        """
         self.running = True
         
-        # Calculate actual test tone frequency
         test_freq = self.frequency_hz + frequency_offset
         
         print("\n" + "=" * 70)
@@ -253,36 +195,29 @@ class WSPRTransmitter:
         else:
             print(f"Duration:     Continuous (press Ctrl+C to stop)")
         print("=" * 70)
-        print("\n⚠️  WARNING: This transmits a continuous carrier!")
-        print("   Ensure your antenna is properly connected and filtered.")
+        print("\nWARNING: This transmits a continuous carrier.")
+        print("Ensure your antenna is properly connected and filtered.")
         print("\n" + "=" * 70)
         
-        # Countdown
         print("\nStarting in: ", end='', flush=True)
         for i in range(5, 0, -1):
             print(f"{i}... ", end='', flush=True)
             time.sleep(1)
         print("TRANSMITTING!\n")
         
+        start_time = time.monotonic()
         try:
-            # Set to test frequency
             if frequency_offset != 0:
-                # Use custom frequency offset
                 self.controller.set_frequency(test_freq)
             else:
-                # Use base frequency (symbol 0)
                 self.controller.transmit_symbol(0)
             
-            # Enable output
             self.controller.enable_output()
-            
-            start_time = time.monotonic()
             print(f"Transmitting at {test_freq / 1e6:.6f} MHz")
             if frequency_offset != 0:
                 print(f"Offset from WSPR center: {frequency_offset:+.1f} Hz")
             print("Press Ctrl+C to stop\n")
             
-            # Transmit for specified duration or until interrupted
             if duration:
                 while self.running and (time.monotonic() - start_time) < duration:
                     elapsed = time.monotonic() - start_time
@@ -292,7 +227,6 @@ class WSPRTransmitter:
                     time.sleep(0.1)
                 print()  # New line after completion
             else:
-                # Infinite mode
                 while self.running:
                     elapsed = time.monotonic() - start_time
                     print(f"\rTransmitting... Elapsed: {elapsed:.1f}s   ", 
@@ -327,7 +261,6 @@ WSPR_FREQUENCIES = {
 
 
 def main():
-    """Main entry point for the WSPR transmitter."""
     parser = argparse.ArgumentParser(
         description="WSPR Transmitter using SI5351",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -380,27 +313,12 @@ Examples:
     
     args = parser.parse_args()
     
-    # Determine frequency
     if args.band:
         frequency = WSPR_FREQUENCIES[args.band]
     else:
         frequency = args.frequency
     
-    # Validate inputs
-    if not args.callsign or len(args.callsign) > 6:
-        print("Error: Callsign must be 1-6 characters")
-        return 1
-    
-    if len(args.grid) != 4:
-        print("Error: Grid locator must be exactly 4 characters")
-        return 1
-    
-    if not (0 <= args.power <= 60):
-        print("Error: Power must be between 0 and 60 dBm")
-        return 1
-    
     try:
-        # Create transmitter
         transmitter = WSPRTransmitter(
             args.callsign.upper(),
             args.grid.upper(),
@@ -410,16 +328,12 @@ Examples:
             args.i2c_bus
         )
         
-        # Transmit
         if args.tone:
-            # Test tone mode
             transmitter.transmit_test_tone(args.tone_duration, args.tone_offset)
         elif args.once:
-            # Single WSPR transmission
             transmitter.running = True
             transmitter.transmit_once()
         else:
-            # Continuous WSPR transmissions
             transmitter.transmit_continuous(args.count)
         
         return 0
