@@ -1,0 +1,420 @@
+{
+    "name": "WSPRNet",
+    "nodes": [
+        {
+            "parameters": {},
+            "type": "n8n-nodes-base.manualTrigger",
+            "typeVersion": 1,
+            "position": [
+                0,
+                0
+            ],
+            "id": "852a460f-3f0a-4e23-a21b-9ea7ac17f2c1",
+            "name": "When clicking 'Execute workflow'"
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "hours"
+                        }
+                    ]
+                }
+            },
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.3,
+            "position": [
+                16,
+                240
+            ],
+            "id": "662a73e7-4dfe-4ee8-beef-5dfa3c0058e4",
+            "name": "Schedule Trigger"
+        },
+        {
+            "parameters": {
+                "operation": "get",
+                "dataTableId": {
+                    "__rl": true,
+                    "value": "YOUR_DATATABLE_ID",
+                    "mode": "list",
+                    "cachedResultName": "WSPRNet",
+                    "cachedResultUrl": "/projects/YOUR_PROJECT_ID/datatables/YOUR_DATATABLE_ID"
+                },
+                "filters": {
+                    "conditions": [
+                        {
+                            "keyValue": "1"
+                        }
+                    ]
+                }
+            },
+            "type": "n8n-nodes-base.dataTable",
+            "typeVersion": 1.1,
+            "position": [
+                240,
+                240
+            ],
+            "id": "fa59d419-9e7f-4d32-a7cc-be2d028cf6ba",
+            "name": "Get Last Query Time"
+        },
+        {
+            "parameters": {
+                "url": "https://db1.wspr.live/",
+                "sendQuery": true,
+                "queryParameters": {
+                    "parameters": [
+                        {
+                            "name": "query",
+                            "value": "=SELECT * FROM wspr.rx WHERE tx_sign = 'W1AW' AND time > toDateTime('{{ $json.lasttime }}') ORDER BY time ASC FORMAT JSON"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.3,
+            "position": [
+                464,
+                240
+            ],
+            "id": "42dcc410-8bde-4a23-867d-2476bfbe514f",
+            "name": "Query WSPRnet API"
+        },
+        {
+            "parameters": {
+                "jsCode": "const data = $input.first().json.data || [];\n\nif (data.length === 0) {\n  return [];\n}\n\nconst maxTime = data.reduce((max, row) => row.time > max ? row.time : max, data[0].time);\nreturn [{ json: { lasttime: maxTime } }];"
+            },
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                688,
+                48
+            ],
+            "id": "92ba683c-2827-42d2-bed6-7c7ee2d69d09",
+            "name": "Extract Max Time"
+        },
+        {
+            "parameters": {
+                "operation": "update",
+                "dataTableId": {
+                    "__rl": true,
+                    "value": "YOUR_DATATABLE_ID",
+                    "mode": "list",
+                    "cachedResultName": "WSPRNet",
+                    "cachedResultUrl": "/projects/YOUR_PROJECT_ID/datatables/YOUR_DATATABLE_ID"
+                },
+                "filters": {
+                    "conditions": [
+                        {
+                            "keyValue": "1"
+                        }
+                    ]
+                },
+                "columns": {
+                    "mappingMode": "defineBelow",
+                    "value": {
+                        "lasttime": "={{ $json.lasttime }}"
+                    },
+                    "matchingColumns": [
+                        "lasttime"
+                    ],
+                    "schema": [
+                        {
+                            "id": "lasttime",
+                            "displayName": "lasttime",
+                            "required": false,
+                            "defaultMatch": false,
+                            "display": true,
+                            "type": "string",
+                            "readOnly": false,
+                            "removed": false
+                        }
+                    ],
+                    "attemptToConvertTypes": false,
+                    "convertFieldsToString": false
+                },
+                "options": {}
+            },
+            "type": "n8n-nodes-base.dataTable",
+            "typeVersion": 1.1,
+            "position": [
+                912,
+                48
+            ],
+            "id": "a25dfc52-bf20-417e-ba4d-50188966a370",
+            "name": "Store Last Query Time"
+        },
+        {
+            "parameters": {
+                "fieldToSplitOut": "data",
+                "options": {}
+            },
+            "type": "n8n-nodes-base.splitOut",
+            "typeVersion": 1,
+            "position": [
+                688,
+                240
+            ],
+            "id": "8e7e1a38-a298-4cfd-9bcc-7f318cda4441",
+            "name": "Split Out"
+        },
+        {
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "d1e2f3a4-0001-4001-a001-100000000001",
+                            "name": "id",
+                            "value": "={{ $json.id }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-0002-4002-a002-100000000002",
+                            "name": "time",
+                            "value": "={{ $json.time }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "d1e2f3a4-0003-4003-a003-100000000003",
+                            "name": "band",
+                            "value": "={{ $json.band }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-0004-4004-a004-100000000004",
+                            "name": "rx_sign",
+                            "value": "={{ $json.rx_sign }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "d1e2f3a4-0005-4005-a005-100000000005",
+                            "name": "rx_lat",
+                            "value": "={{ $json.rx_lat }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-0006-4006-a006-100000000006",
+                            "name": "rx_lon",
+                            "value": "={{ $json.rx_lon }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-0007-4007-a007-100000000007",
+                            "name": "rx_loc",
+                            "value": "={{ $json.rx_loc }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "d1e2f3a4-0008-4008-a008-100000000008",
+                            "name": "tx_sign",
+                            "value": "={{ $json.tx_sign }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "d1e2f3a4-0009-4009-a009-100000000009",
+                            "name": "tx_lat",
+                            "value": "={{ $json.tx_lat }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-000a-400a-a00a-10000000000a",
+                            "name": "tx_lon",
+                            "value": "={{ $json.tx_lon }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-000b-400b-a00b-10000000000b",
+                            "name": "tx_loc",
+                            "value": "={{ $json.tx_loc }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "d1e2f3a4-000c-400c-a00c-10000000000c",
+                            "name": "distance",
+                            "value": "={{ $json.distance }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-000d-400d-a00d-10000000000d",
+                            "name": "azimuth",
+                            "value": "={{ $json.azimuth }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-000e-400e-a00e-10000000000e",
+                            "name": "rx_azimuth",
+                            "value": "={{ $json.rx_azimuth }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-000f-400f-a00f-10000000000f",
+                            "name": "frequency",
+                            "value": "={{ $json.frequency }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-0010-4010-a010-100000000010",
+                            "name": "power",
+                            "value": "={{ $json.power }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-0011-4011-a011-100000000011",
+                            "name": "snr",
+                            "value": "={{ $json.snr }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-0012-4012-a012-100000000012",
+                            "name": "drift",
+                            "value": "={{ $json.drift }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-0013-4013-a013-100000000013",
+                            "name": "version",
+                            "value": "={{ $json.version }}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "d1e2f3a4-0014-4014-a014-100000000014",
+                            "name": "code",
+                            "value": "={{ $json.code }}",
+                            "type": "number"
+                        },
+                        {
+                            "id": "d1e2f3a4-0015-4015-a015-100000000015",
+                            "name": "timestamp",
+                            "value": "={{ new Date($json.time.replace(' ', 'T') + 'Z').toISOString() }}",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                912,
+                240
+            ],
+            "id": "90c73196-ce10-459c-a1f2-a54fb5deefa9",
+            "name": "Parse Data"
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "http://YOUR_LOKI_HOST:3100/loki/api/v1/push",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"streams\": [\n    {\n      \"stream\": {\n        \"job\": \"wsprnet\",\n        \"band\": \"{{ $json.band.toString() }}\",\n        \"tx_sign\": \"{{ $json.tx_sign }}\"\n      },\n      \"values\": [\n        [\n          \"{{ (new Date($json.time.replace(' ', 'T') + 'Z').getTime() * 1000000).toString() }}\",\n          {{ JSON.stringify(JSON.stringify($json)) }}\n        ]\n      ]\n    }\n  ]\n}",
+                "options": {}
+            },
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.3,
+            "position": [
+                1136,
+                240
+            ],
+            "id": "ce3a9128-c14d-49f7-aed8-f72e5c571e22",
+            "name": "Send Data to Loki"
+        }
+    ],
+    "pinData": {},
+    "connections": {
+        "When clicking 'Execute workflow'": {
+            "main": [
+                [
+                    {
+                        "node": "Get Last Query Time",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Schedule Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Get Last Query Time",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get Last Query Time": {
+            "main": [
+                [
+                    {
+                        "node": "Query WSPRnet API",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Query WSPRnet API": {
+            "main": [
+                [
+                    {
+                        "node": "Extract Max Time",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "Split Out",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Extract Max Time": {
+            "main": [
+                [
+                    {
+                        "node": "Store Last Query Time",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Split Out": {
+            "main": [
+                [
+                    {
+                        "node": "Parse Data",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Parse Data": {
+            "main": [
+                [
+                    {
+                        "node": "Send Data to Loki",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "active": true,
+    "settings": {
+        "executionOrder": "v1",
+        "binaryMode": "separate"
+    },
+    "versionId": "7c5d6bcb-6f86-418a-941f-cd3df09912f9",
+    "meta": {
+        "instanceId": "YOUR_INSTANCE_ID"
+    },
+    "id": "wC1pIqMHF3SZOVRu",
+    "tags": []
+}
