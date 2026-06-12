@@ -33,6 +33,8 @@ The transmitter is split into three files:
 | SCL | GPIO 3 (Pin 5) |
 | SDA | GPIO 2 (Pin 3) |
 
+![SI5351 breakout on Raspberry Pi prototype board](assets/si5351_hardware.png)
+
 **Software:**
 - Python 3
 - `python3-lgpio` (system package, required on Pi 5)
